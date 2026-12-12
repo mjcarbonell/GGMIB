@@ -6,6 +6,7 @@ import String;
 import Set;
 import util::ShellExec;
 import util::SystemAPI;
+import util::Math;
 import lang::java::\syntax::Java15;
 import ParseTree; 
 
@@ -151,17 +152,23 @@ list[Pair] readStone(str stoneOut) {
 }
 
 
-// functions.csv + clones.csv -> ground-truth pairs
+// dataset = |cwd:///CustomDataSet_T2/<genreName>/|;
+// GenAI: Influenced our regex pattern matching here. Specifically, the design to find the filename but "any character except a comma and a newline"
 list[Pair] readTruth(loc dataset) {
-    map[int, Frag] frags = ();
-    for (line <- tail(readFileLines(dataset + "functions.csv"))) { // each function. 
-        list[str] c = split(",", line);   // NAME,TYPE,STARTLINE,ENDLINE,ID,...
-        frags[toInt(c[4])] = <c[1], c[0], toInt(c[2]), toInt(c[3])>;
+    map[int, Frag] frags = (); // First we must read functions.csv to map function ID to fragments
+    // fileName is the first string without a comma and a newline. typeName comes thereafter with startLine, endLine, and functionID. 
+    for(/<fileName:[^,\n]+>,<typeName:[^,]+>,<startLine:[0-9]+>,<endLine:[0-9]+>,<functionID:[0-9]+>\n/ := readFile(dataset + "functions.csv")){
+        // print("\n FILENAME: <fileName> TYPENAME: <typeName> STARTLINE: <startLine> ENDLINE: <endLine> FUNCTIONID: <functionID>"); 
+        frags[toInt(functionID)] = <typeName, fileName, toInt(startLine), toInt(endLine)> ; 
     }
-    // The 0th index of c is the first fragment, 1th index is the second fragment. 
-    // We then convert these indices to Ints and search the valid functions by their ID.  
-    return [<frags[toInt(c[0])], frags[toInt(c[1])]>| 
-    line <- tail(readFileLines(dataset + "clones.csv")), list[str] c := split(",", line)];
+    // print("\n FRAGMENTS ARE <frags>");
+    list[Pair] result = []; 
+    for(/<fragment1:[0-9]+>,<fragment2:[0-9]+>/ := readFile(dataset + "clones.csv")){
+        // print("\nFRAGMENT1: <fragment1> FRAGMENT2: <fragment2>"); 
+        result += [<frags[toInt(fragment1)], frags[toInt(fragment2)]>];         
+    }
+    // print("\n RESULT IS <result> "); 
+    return result; 
 }
 
 // Same file and line ranges intersect
@@ -176,15 +183,15 @@ bool matches(Pair t, Pair r){
     // AND the right fragment of the ttrue pair overlaps with the left fragment of the reported pair
     return (overlaps(t.a, r.a) && overlaps(t.b, r.b)) || (overlaps(t.a, r.b) && overlaps(t.b, r.a));
 }
-str show(Pair p){ // for printing each pair. 
-    return "<p.a.file>:<p.a.s>-<p.a.e> \<-\> <p.b.file>:<p.b.s>-<p.b.e>";
-} 
+
+// GenAI: Influenced our search for math functions. Proved to be useful when evaluating the precision and recall accurately using the "real" variable type in Rascal. 
 // dataset = |cwd:///CustomDataSet_T2/<genreName>/|;
 // reported = [<<fileDir, filePath, startLine, endLine>, <fileDir, filePath, startLine, endLine>>] 
 str evaluate(loc dataset, list[Pair] reported) {
     list[Pair] truth = readTruth(dataset); // First, we gather the ref. corpus, providing the ground truth pairs in the same format 
     // as the reported pairs. [<<fd, fp, s, e>, <fd, fp, s, e>>] 
     list[Pair] missed = [] ; 
+    list[Pair] extra = [] ; 
     for(t<-truth){ // for every true clone pair
         bool found = false;  
         for(r <- reported){ // for every reported clone pair
@@ -198,27 +205,40 @@ str evaluate(loc dataset, list[Pair] reported) {
         }
     }
     // list[Pair] missed = [t | t <- truth, !any(r <- reported, matches(t, r))]; // False negatives (FN): injected clones the CCD did not report.
-    list[Pair] extra  = [r | r <- reported, !any(t <- truth, matches(t, r))];     // False positives (FP): reported pairs that match no injected clone, under the assumption
-    
-    int tp = size(truth) - size(missed);   // True positives (TP): injected pairs that were found
-    int fp = size(reported) - tp;          // False positives (FP)
-    int fn = size(missed);                 // False negatives (FN)
+    for(r<-reported){ // for every reported pair
+        bool found = false;  
+        for(t <- truth){ // for every true pair
+            // if the true and reported clone pair match, then the detector has succesfully found the clone. 
+            if (matches(t, r)){ 
+                found = true; // If T and R match, then the reported pair exists in the true pairs
+            }
+        }
+        if(!found){ // if found is false, we have not found a reported pair in the true pairs, meaning this is a false positive. 
+            extra += r;  // so we mark it as missed.
+        }
+    }
+    int tp = size(truth) - size(missed);   // True positives (TP): The amount of true pairs that the detector reports. Equal to all true pairs minus the ones missed by the detector report
+    int fp = size(reported) - tp;          // False positives (FP): The amount of false positives is equal to the amount reported minus the amount of true pairs that the detector reported
+    int fn = size(missed);                 // False negatives (FN): False negatives are the ones falsely not marked by the detector. This is simply the pairs that were missed in the detector report. 
 
-    // Recall = TP / (TP + FN): of the injected clones, how many were found?
-    // Precision = TP / (TP + FP): of the reports, how many are injected clones?
+    real recall = tp + fn == 0 ? 0.0 : toReal(tp) / toReal(tp + fn); 
+    real precision = tp + fp == 0 ? 0.0 : toReal(tp) / toReal(tp + fp); 
+
+    // Recall = TP / (TP + FN)
+    // Precision = TP / (TP + FP) 
     str report = "ground truth pairs: <size(truth)>\n"
                + "reported pairs:     <size(reported)>\n"
-               + "recall:             <tp>/<tp + fn> = <tp + fn == 0 ? 0 : tp * 100 / (tp + fn)>%\n"
-               + "precision:          <tp>/<tp + fp> = <tp + fp == 0 ? 0 : tp * 100 / (tp + fp)>%\n";
-
+               + "recall:             <tp>/<tp + fn> = <recall * 100>%\n"
+               + "precision:          <tp>/<tp + fp> = <precision * 100>%\n";
+    
     report += "Injected pairs that the CCD did not report. False negatives (FN): <fn>\n";
-    for (m <- missed){ // every false negative (FN) pair
-        report += "  missed <show(m)>\n";
-    }
+    // for (m <- missed){ // every false negative (FN) pair
+    //     report += "  missed <m>\n";
+    // }
     report += "Reported pairs that are not a new injected clone. False positives (FP): <fp>\n";
-    for (x <- extra){ // every false positive (FP) pair
-        report += "  extra  <show(x)>\n";
-    } 
+    // for (x <- extra){ // every false positive (FP) pair
+    //     report += "  extra  <x>\n";
+    // } 
     print(report);
     return report;
 }

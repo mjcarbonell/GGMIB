@@ -50,8 +50,6 @@ void injectT1(loc src, loc out, str a, str name, str b, int idA, int idB, list[i
     }
     // label the NAME, TYPE, STARTLINE, ENDLINE, and ID for the mutated method. 
     appendToFile(out + "functions.csv","<b>,default,<r.s>,<r.e>,<idB>\n"); // accessing the start and endline from the tuple r. 
-    
-    
     appendToFile(out + "clones.csv","<idA>,<idB>\n"); // reference corpus. original fragment is a clone by construction with the type-2 injection we just made.
     
     // we labelled the original method to be a clone of the new mutated method. BUT there is transitivity. Previous mutants are also clones of this current mutant
@@ -59,7 +57,7 @@ void injectT1(loc src, loc out, str a, str name, str b, int idA, int idB, list[i
         appendToFile(out + "clones.csv","<mutantID>,<idB>\n");
     }
     
-    print("Original method <name> from <a> at (<s1>-<e1>) and injected into <b> at (<r.s>-<r.e>)");
+    print("\nOriginal method <name> from <a> at (<s1>-<e1>) and injected into <b> at (<r.s>-<r.e>)");
 }
 
 
@@ -124,8 +122,10 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
     splitMethods(run + "dataset", run + "tamer_input", run + "tamer_ids.csv");
     // Upon running the actual tamer detector, we utilize java and set the "filedir" property to genreDataset/tamer_input in combination with the provided snapshot. 
     // Instead of specifying an output file, we collect the stdOut in "tamerOut", delivering a dictionary of clones by ID "{1=[3, 4], 3=[4]}". 
+    // Here we utilize the -Dproperty=value functinoality to set the fildir as genreDataset/tamer_input (the custom source corpus for tamer's format). In the source code 
+    // for tamer we also use getProperty to retrieve this custom set filedir path.  
     str tamerOut = exec("bash", args=["-lc", "java -Dfiledir=<genreDataset>/tamer_input -jar ~/Tamer/sourcecode/target/finals-1.0-SNAPSHOT.jar"]);    
-    print("\n TAMER OUT IS: <tamerOut>"); // the stdout of tamer will be the files it considers and the dictionary of clones it reports e.g. ... {1=[3, 4], 3=[4]}
+    // print("\n TAMER OUT IS: <tamerOut>"); // the stdout of tamer will be the files it considers and the dictionary of clones it reports e.g. ... {1=[3, 4], 3=[4]}
     list[Pair] tm = readTamer(tamerOut, run + "tamer_ids.csv"); // We extract the dictionary of clones, formatting it in our report format [<<dir,fileName,s,e>, <dir,filename,s,e>>]
 
     // StoneDetector(graph-based). Upon running the detector, we first ensure that the genereDataset/stone folder is deleted, and that we make a fresh one 
@@ -133,11 +133,15 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
     // Lastly, the stdout is recorded in the string "stoneOut", containing the clone pairs reported by StoneDetector. The README provides information here: https://github.com/StoneDetector/StoneDetector
     str stoneDir = "<genreDataset>/stone"; 
     str stoneOut = exec("bash", args=["-lc", "mkdir -p <stoneDir> && cd ~/StoneDetector && java -Xms3G -Xmx3G -jar build/libs/StoneDetector.jar -x --directory=<genreDataset>/dataset --error-file=<stoneDir>/errors.txt"]);
-    print("\n STONE OUT IS: <stoneOut>");
+    // print("\n STONE OUT IS: <stoneOut>");
     list[Pair] st = readStone(stoneOut); // We use readStone() to format the reported pairs in the standard report format [<<dir,fileName,s,e>, <dir,filename,s,e>>,...]
 
-
+    // Now, all reports have been organized in our list[Pair] format and can now be parsed. 
+    // We go detector by detector, call evaluate on the reported pairs it found. 
+    // Additionally run is sent to locate the ground truth. loc run = |cwd:///CustomDataSet_T2/| + "<genreName>/";
     println("\n== NiCad ==");
+    // First we evaluate NiCad. 
+    // Each detector gets its own report of ground truth pairs, reported pairs, recall and precision
     str nicadReport = evaluate(run, ps);
     println("\n== CloneWorks ==");
     str cloneworksReport = evaluate(run, cw);
@@ -146,7 +150,9 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
     println("\n== StoneDetector ==");
     str stoneReport = evaluate(run, st);
 
-    
+    // Upon gathering each evaluation report, we write to "results.txt" 
+    // Declaring the genreName, the amount of injections per original, the type of the clones injected, the configurations for NiCad/Cloneworks, and the seaprate reports 
+    // for each detector. 
     writeFile(run + "results.txt",
         "genre: <genreName>\n"
         + "injections per original: <injections>\n"
