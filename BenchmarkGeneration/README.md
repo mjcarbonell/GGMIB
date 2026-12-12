@@ -23,13 +23,12 @@ Generative AI was used in the process of developing this project and setting up 
 flowchart TD
     U1[/"User Input: N files, M methods,<br/>seed, maxDepth E.g. <br/><br/>Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 15, rules = (#quot;if#quot;: rule(weight = 6))));"/]
     U2[/"User Input: genreName and number of Injections<br/>E.g.<br/>Type1Mutator::main(genreName = #quot;DeepNestedIf#quot;, injections = 1);"/]
-      G["<b>Generation.rsc</b><br/>generates Gen1.java … GenN.java, each with M random methods<br/>derived from ReducedJavaGrammar,<br/>each method having a unique shape"]
+    G["&lt;b&gt;Generation.rsc&lt;/b&gt;<br/>generates Gen1.java … GenN.java, each with M random methods<br/>derived from ReducedJavaGrammar,<br/>each method having a unique shape"]
     M["Type1Mutator.rsc / Type2Mutator.rsc<br/>(uses Mutate.rsc, Evaluate.rsc)<br/>Iterates in pairs in the source corpus.<br/>(Gen1.java, Gen2.java)...(Gen[N-1].java, Gen[N].java). <br/>An original method is selected from the left file(odd file), mutated into a Type-1/2 clone, <br/>and injected into the right(even) file.<br/>Reference Corpus #quot;ground truth#quot; <br/>is then recorded in functions.csv <br/>and clones.csv"]
     D["Detectors<br/>NiCad, CloneWorks, <br/>Tamer, StoneDetector"]
-    E["<b>Evaluate.rsc</b><br/>Parses raw detector output <br/>using regex patterns <br/>and organizing the reported <br/>pairs in our list[Pair] format of <br/>[#lt; #lt;fileDir, fileName, startLine, endLine#gt;,<br/> #lt;fileDir, fileName, startLine, endLine#gt; #gt;,...] <br/><br/>The reference corpus is parsed into <br/>the same list[Pair] format <br/>and is compared against the <br/>reported pairs such that we <br/>calculate the recall and precision <br/>per detector, outputting the results<br/> to CustomDataSet(T1/T2)/#lt;genreName#gt;/#quot;results.txt#quot;"]    
+    E["&lt;b&gt;Evaluate.rsc&lt;/b&gt;<br/>Parses raw detector output <br/>using regex patterns <br/>and organizing the reported <br/>pairs in our list[Pair] format of <br/>[&lt; &lt;fileDir, fileName, startLine, endLine&gt;,<br/> &lt;fileDir, fileName, startLine, endLine&gt; &gt;,...] <br/><br/>The reference corpus is parsed into <br/>the same list[Pair] format <br/>and is compared against the <br/>reported pairs such that we <br/>calculate the recall and precision <br/>per detector, outputting the results<br/> to CustomDataSet(T1/T2)/&lt;genreName&gt;/#quot;results.txt#quot;"]
     F1[("CustomDataSet/default/<br/>Gen1.java … GenN.java")]
-    F2[("CustomDataSet_T1/T2<br/>#lt;genreName#gt;/dataset/Gen1.java-GenN.java")]    
-    
+    F2[("CustomDataSet_T1/T2<br/>&lt;genreName&gt;/dataset/Gen1.java-GenN.java")]
     F3[("Reference Corpus #quot;Ground Truth#quot;<br/>organized into the files <br/>functions.csv, clones.csv")]
     F4[("Raw detector output")]
     U1 --> G
