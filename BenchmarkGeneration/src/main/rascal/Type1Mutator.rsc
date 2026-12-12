@@ -12,7 +12,8 @@ import lang::java::\syntax::Java15;
 
 
 
-//Gen AI: Influenced our search in retrieving the "prettyTree()" function for debugging as well as for accessing certain properties in a tree such as src.
+//Gen AI: Influenced our search in retrieving the "prettyTree()" function for debugging as well as for accessing certain properties in a tree such as src
+// Also influenced our usage of the Java15 grammar from "useTheSource".  https://github.com/usethesource/rascal/blob/main/src/org/rascalmpl/library/lang/java/syntax/Java15.rsc
 void injectT1(loc src, loc out, str a, str name, str b, int idA, int idB, list[int] earlier = []) {
     Tree treeA = parse(#start[CompilationUnit], src + a, allowAmbiguity=true); // parsing fileA w/ Java15 grammar(CompilationUnit) as the root. https://www.rascal-mpl.org/docs/Library/ParseTree/#ParseTree-parse
     MethodDec m = findMethod(treeA, name); // From Mutate.rsc, we retreieve the methodDeclaration of the specified name. 
@@ -44,33 +45,35 @@ void injectT1(loc src, loc out, str a, str name, str b, int idA, int idB, list[i
     // at this point both file A and file B are in the genre dataset. Thus, we can construct the reference corpus. 
     // if this was the first injection, we can can write fileA to genre's dataset once. 
     if (earlier == []){
-        appendToFile(out + "functions.csv","<a>,default,<s1>,<e1>,<idA>\n"); // the original is registered once. NAME,TYPE,STARTLINE,ENDLINE,ID https://www.rascal-mpl.org/docs/Library/IO/#IO-writeFile
+        // If there were no earlier mutants, we know that this is the first iteration.
+        appendToFile(out + "functions.csv","<a>,default,<s1>,<e1>,<idA>\n"); // Thus, we log the original fragment once in functioncs.csv NAME,TYPE,STARTLINE,ENDLINE,ID https://www.rascal-mpl.org/docs/Library/IO/#IO-writeFile
     }
     // label the NAME, TYPE, STARTLINE, ENDLINE, and ID for the mutated method. 
     appendToFile(out + "functions.csv","<b>,default,<r.s>,<r.e>,<idB>\n"); // accessing the start and endline from the tuple r. 
-    
-    
-    appendToFile(out + "clones.csv","<idA>,<idB>\n"); // the original method from file A is a clone of the new mutated method. This is the reference corpus.
+    appendToFile(out + "clones.csv","<idA>,<idB>\n"); // reference corpus. original fragment is a clone by construction with the type-2 injection we just made.
     
     // we labelled the original method to be a clone of the new mutated method. BUT there is transitivity. Previous mutants are also clones of this current mutant
-    for (int m <- earlier){
-        appendToFile(out + "clones.csv","<m>,<idB>\n");
+    for (int mutantID <- earlier){
+        appendToFile(out + "clones.csv","<mutantID>,<idB>\n");
     }
     
-    print("The original method <name> from <a> (<s1>-<e1>) into <b> (<r.s>-<r.e>)");
+    print("\nOriginal method <name> from <a> at (<s1>-<e1>) and injected into <b> at (<r.s>-<r.e>)");
 }
 
-// GenAI: Influenced our search for working with file locations/directories as well as the IO library. 
-void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, str nicadConfig = "t1small", real tamerThreshold = 0.99, real stoneThreshold = 0.01, int stoneMinLines = 1, int injections = 1) {
+
+// GenAI: Influenced our search for working with file locations/directories as well as the IO library. Also w/ viewing possible ways 
+// to run the detector tools with certain configurations... such as nicad's "t1small" configuration. 
+void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, str nicadConfig = "t1small", real tamerThreshold = 0.99, real stoneThreshold = 0.01, int stoneMinLines = 1, int injections = 2) {
     // a genreName is the name that we attached to the configuration of the generation, our "steer". Other parameters set the cnfigurations for the detectors themselves, mostly similarity thresholds and minimum lines. 
     loc src = |cwd:///CustomDataSet/default/|; //"src" is where we read the generated files from Generation.rsc https://www.rascal-mpl.org/docs/Rascal/Locations/
     loc run = |cwd:///CustomDataSet_T1/| + "<genreName>/";  // "run" is where we the genre folder lives, thus we insert genreName at the end
-    str genreDataset = root + "/CustomDataSet_T1/<genreName>"; // genreDataset is the full path to the genre's folder. Useful for shell commands.
+    str genreDataset = root + "/CustomDataSet_T1/<genreName>"; // genreDataset is the full path to the genre's folder. Useful for shell commands. 
     
     if (exists(run)){ // if the genre's folder exists, we delete it to ensure a fresh run. 
         remove(run);
     }
-    //  Writing functions.csv and clones.csv file at the genreFolder. First values are the csv headers, following the bigCloneEval format. 
+    //  Writing functions.csv and clones.csv file at the genreFolder. These serve as the "reference corpus". 
+    // First values are the column headers, following the bigCloneEval format. 
     writeFile(run + "functions.csv", "NAME,TYPE,STARTLINE,ENDLINE,ID\n"); // https://www.rascal-mpl.org/docs/Library/IO/#IO-writeFile
     writeFile(run + "clones.csv", "FUNCTION_ID_ONE,FUNCTION_ID_TWO\n"); 
 
@@ -95,29 +98,50 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
         currentID += 1; // we increase the currentID for the new file A
     }
 
+    // ********** Evaluation **********
+    // Nicad(text-based) is ran with function/method granularity, java language, reading from the genreDataset file path, using the t1small config.
+    // The "t1small" configuration is a duplicate of their existing type1.cfg, just with minLines=1, since have the possibility of generating 
+    // tiny methods. 
+    // We utilize Rascal's exec(), where "bash" is the process command to serve as our shell. It returns its output as a string.  
+    // -c is used to invoke bash on the string commands themselves. https://www.gnu.org/software/bash/manual/bash.html#Invoking-Bash
+    // This is effectively running bash -lc "cd ~/NiCad-6.2 && ./nicad6 functions java /work/CustomDataSet_T1/UnsteeredBaseline/dataset t1small" in the terminal
+    println(exec("bash", args=["-c","cd ~/NiCad-6.2 && ./nicad6 functions java <genreDataset>/dataset <nicadConfig>"]));
+    // Now the goal is to obtain a common format for the report and ground truth. Namely, a list clone pair fragments [<<dir, file, s, e>, <dir, file, s, e>>,...]
+    list[Pair] ps = readNicad(nicadXml(run, "type1")); // we use nicadXml() to read the run |cwd:///CustomDataSet_T1/| + "<genreName>/"; 
 
-    // Evalation with detectors
-    // NiCad (Type-1 config with minsize=1); it writes dataset_functions* next to dataset/
-    println(sh("cd ~/NiCad-6.2 && ./nicad6 functions java <genreDataset>/dataset <nicadConfig>"));
-    list[Pair] ps = readNicad(nicadXml(run));
-
-    // CloneWorks TOKEN based (normalised fragments). cwbuild extracts every function with the "type1" config;
-    // cwdetect reports pairs at 100% similarity. -mil 1: one-line methods count. Must run from its install dir.
-    println(sh("cd ~/CloneWorks && ./cwbuild -i <genreDataset>/dataset -f <genreDataset>/cw.files -b <genreDataset>/cw.fragments -l java -g function -c type1 -mil 1 \>/dev/null 2\>&1 && ./cwdetect -i <genreDataset>/cw.fragments -o <genreDataset>/cw.clones -s <cloneworksSimilarity> -mil 1 -ps \>/dev/null 2\>&1"));
+    // CloneWorks(token-based) is ran similar to how NiCad is ran. We first cd into the CloneWorks directory to run 
+    // the tool. Thereafter, we extract and normalise the methods via "./cwbuild"
+    // -i is the input folder, -f is the outfile list every source file with an id, -b is the output fole with every extract fragment 
+    // -l sets the source language (java), -g function sets a method granularity, -c type1 is the configuration for type 1 (normalising layout and comments),
+    // -mil 1 sets the min. fragment size of 1 line (short methods are considered). CloneWorks README provides robust information https://github.com/jeffsvajlenko/CloneWorks
+    println(exec("bash", args=["-lc", "cd ~/CloneWorks && ./cwbuild -i <genreDataset>/dataset -f <genreDataset>/cw.files -b <genreDataset>/cw.fragments -l java -g function -c type1 -mil 1 && ./cwdetect -i <genreDataset>/cw.fragments -o <genreDataset>/cw.clones -s <cloneworksSimilarity> -mil 1"]));
     list[Pair] cw = readCloneWorks(run + "cw.clones", run + "cw.files");
 
-    // Tamer TREE based (javaparser ASTs, n-gram filter + subtree verification). It expects one method per file,
-    // so the dataset is split first; our patch (tools/tamer-portable.patch) reads paths and threshold from -D options.
+    // Tamer(tree-based) expects one method per file... Thus, we first need to call splitMethods() to create the formatted benchmark for Tamer.
+    // It will read from the genreDataset folder, write the new dataset with methods belonging to files in genre/tamer_input, and write the new ref. corpus to genre/tamer_ids.csv
     splitMethods(run + "dataset", run + "tamer_input", run + "tamer_ids.csv");
-    println(sh("cd ~/Tamer/sourcecode && java -Dfiledir=<genreDataset>/tamer_input -Doutputpath=<genreDataset>/tamer.csv -Dtamer.threshold=<tamerThreshold> -cp build:lib/javaparser-core-3.24.4.jar org.example.main 2\>/dev/null | tail -1"));
-    list[Pair] tm = readTamer(run + "tamer.csv", run + "tamer_ids.csv");
+    // Upon running the actual tamer detector, we utilize java and set the "filedir" property to genreDataset/tamer_input in combination with the provided snapshot. 
+    // Instead of specifying an output file, we collect the stdOut in "tamerOut", delivering a dictionary of clones by ID "{1=[3, 4], 3=[4]}". 
+    // Here we utilize the -Dproperty=value functinoality to set the fildir as genreDataset/tamer_input (the custom source corpus for tamer's format). In the source code 
+    // for tamer we also use getProperty to retrieve this custom set filedir path.  
+    str tamerOut = exec("bash", args=["-lc", "java -Dfiledir=<genreDataset>/tamer_input -jar ~/Tamer/sourcecode/target/finals-1.0-SNAPSHOT.jar"]);    
+    // print("\n TAMER OUT IS: <tamerOut>"); // the stdout of tamer will be the files it considers and the dictionary of clones it reports e.g. ... {1=[3, 4], 3=[4]}
+    list[Pair] tm = readTamer(tamerOut, run + "tamer_ids.csv"); // We extract the dictionary of clones, formatting it in our report format [<<dir,fileName,s,e>, <dir,filename,s,e>>]
 
-    // StoneDetector GRAPH based (Spoon CFG to dominator trees, path comparison). It reads config/ from the working
-    // directory, so each run gets a copy with our settings; MINFUNCTIONSIZE (default 15 lines) is lowered for our short methods.
-    println(sh("rm -rf <genreDataset>/stone && mkdir -p <genreDataset>/stone && cp -r ~/StoneDetector/config <genreDataset>/stone/ && sed -i -e \'s/^MINFUNCTIONSIZE=.*/MINFUNCTIONSIZE=<stoneMinLines>/\' -e \'s/^THRESHOLD=.*/THRESHOLD=<stoneThreshold>f/\' <genreDataset>/stone/config/default.properties && cd <genreDataset>/stone && java -Xms3G -Xmx3G -jar ~/StoneDetector/build/libs/StoneDetector.jar -x --directory=<genreDataset>/dataset --error-file=<genreDataset>/stone/errors.txt \> <genreDataset>/stone.txt 2\>/dev/null"));
-    list[Pair] st = readStone(run + "stone.txt");
+    // StoneDetector(graph-based). Upon running the detector, we first ensure that the genereDataset/stone folder is deleted, and that we make a fresh one 
+    // Thereafter, we move into the source code of StoneDetector and run it with Java. We specify the direectory to read from (genreDataset/dataset) and the error file to write to. 
+    // Lastly, the stdout is recorded in the string "stoneOut", containing the clone pairs reported by StoneDetector. The README provides information here: https://github.com/StoneDetector/StoneDetector
+    str stoneDir = "<genreDataset>/stone"; 
+    str stoneOut = exec("bash", args=["-lc", "mkdir -p <stoneDir> && cd ~/StoneDetector && java -Xms3G -Xmx3G -jar build/libs/StoneDetector.jar -x --directory=<genreDataset>/dataset --error-file=<stoneDir>/errors.txt"]);
+    // print("\n STONE OUT IS: <stoneOut>");
+    list[Pair] st = readStone(stoneOut); // We use readStone() to format the reported pairs in the standard report format [<<dir,fileName,s,e>, <dir,filename,s,e>>,...]
 
+    // Now, all reports have been organized in our list[Pair] format and can now be parsed. 
+    // We go detector by detector, call evaluate on the reported pairs it found. 
+    // Additionally run is sent to locate the ground truth. loc run = |cwd:///CustomDataSet_T2/| + "<genreName>/";
     println("\n== NiCad ==");
+    // First we evaluate NiCad. 
+    // Each detector gets its own report of ground truth pairs, reported pairs, recall and precision
     str nicadReport = evaluate(run, ps);
     println("\n== CloneWorks ==");
     str cloneworksReport = evaluate(run, cw);
@@ -126,7 +150,9 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
     println("\n== StoneDetector ==");
     str stoneReport = evaluate(run, st);
 
-    
+    // Upon gathering each evaluation report, we write to "results.txt" 
+    // Declaring the genreName, the amount of injections per original, the type of the clones injected, the configurations for NiCad/Cloneworks, and the seaprate reports 
+    // for each detector. 
     writeFile(run + "results.txt",
         "genre: <genreName>\n"
         + "injections per original: <injections>\n"

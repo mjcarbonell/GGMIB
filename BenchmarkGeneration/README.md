@@ -1,21 +1,37 @@
 # Grammar Generated, Mutated, and Injected Benchmark (GGMIB) Tool 
 
-This tool provides a framework for specifying (1) the amount of files the user wishes to generate. Below the workflow of the framework is shown, displaying the important components as what they take in as input (either from the user or from another component) and what they output (either to a file(s) or to another component). 
+The Grammar Generated, Mutated, and Injected Benchmark (GGMIB) tool is a framework for creating code clone benchmarks. The tool is meant for researchers who are intersted in experimenting with several different types of benchmarks to be able to see the effectiveness of each one against four code clone detectors CCDs of different types NiCad (text-based), CloneWorks (token-based), Tamer (tree-based), and StoneDetector (graph-based). 
+
+To begin, one can first establish their source corpus by specifying their "genre", a configuration for the generator to  steer the source code to be of a particular shape e.g. "deep nested if" and "shallow" methods. The command below is an example of making a source corpus via the "deepNestedIf" genre.  
+```
+Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 15, rules = ("if": rule(weight = 6))));
+```
+Upon a completed run, the source corpus can be observed in the CustomDataSet/default/ directory.
+
+To obtain a reference corpus to serve as the "ground truth" for the code clone detectors, the user must run the Type1Mutator and/or the Type2Mutator. Each are responsible for selection of original fragments, mutation into a type-1/2 clone, and injection into a separate file. By the end, these injections form clone pairs between themselves and the original fragment which are then recorded in clones.csv(the reference corpus). Lastly, the evaluation procedure will begin comparing the reported clone pairs against the "ground truth" pairs within the reference corpus, producing recall and precision values for each of the detectors. The command below is an example of making the reference corpus and running an evaluation via the Type-1 mutator.
+```
+Type1Mutator::main(genreName = "DeepNestedIf", injections = 1);
+```
+Upon succesfully running the Type-1 mutator, the results can be viewed in the respective CustomDataSet_T1/<genreName> folder under the "results.txt" file. Below is an example for the "DeepNestedIf" genre. 
+
+## AI Disclosure
+Generative AI was used in the process of developing this project and setting up the Docker container. All of the Rascal code has been throroughly reviewed and edited with comments indicating specific design decisions that were influenced with the support of GenAI. Links to the documentation are provided within the comments. 
+
 ## Procedure
 
 ```mermaid
 flowchart TD
-    U1[/"User Input: N files, M methods,<br/>genConfig(seed, maxDepth)"/]
-    U2[/"User Input: genreName, nicadConfig, cpdMinTokens,<br/>scorpioMinNodes, scorpioCoverage, cloneworksSimilarity,<br/>duploMinLines (T1 only), withLayout (T2 only)"/]
-    G["&lt;b&gt;Generation.rsc&lt;/b&gt;<br/>generates Gen1.java … GenN.java, each with M random methods<br/>derived from ReducedJavaGrammar,<br/>each method having a unique shape"]
-    M["&lt;b&gt;Type1Mutator.rsc / Type2Mutator.rsc&lt;/b&gt;<br/>(uses Mutate.rsc)<br/> Iterates in pairs. (Gen1.java, Gen2.java)...(Gen[N-1].java, Gen[N].java). An original method is selected from the left file, is mutated into a clone of T-1/T-2, and is injected into the right file<br/>Reference Corpus #quot;ground truth#quot; is recorded in functions.csv and clones.csv"]
-    D["<b>Detectors (WSL)</b><br/>NiCad · PMD CPD · CloneWorks · Scorpio<br/>Duplo (T1 only)"]
-    E["&lt;b&gt;Evaluate.rsc&lt;/b&gt;<br/>parses detector output as #quot;reported#quot; variable containing candidate pairs to the ground truth #quot;truth#quot; variable<br/>Records the false negatives in #quot;missed#quot; and the false positives in #quot;extra#quot;<br/>Outputs recall and precision per CCD in results.txt"]
+    U1[/"User Input: N files, M methods,<br/>seed, maxDepth E.g. <br/><br/>Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 15, rules = (#quot;if#quot;: rule(weight = 6))));"/]
+    U2[/"User Input: genreName and number of Injections<br/>E.g.<br/>Type1Mutator::main(genreName = #quot;DeepNestedIf#quot;, injections = 1);"/]
+      G["<b>Generation.rsc</b><br/>generates Gen1.java … GenN.java, each with M random methods<br/>derived from ReducedJavaGrammar,<br/>each method having a unique shape"]
+    M["Type1Mutator.rsc / Type2Mutator.rsc<br/>(uses Mutate.rsc, Evaluate.rsc)<br/>Iterates in pairs in the source corpus.<br/>(Gen1.java, Gen2.java)...(Gen[N-1].java, Gen[N].java). <br/>An original method is selected from the left file(odd file), mutated into a Type-1/2 clone, <br/>and injected into the right(even) file.<br/>Reference Corpus #quot;ground truth#quot; <br/>is then recorded in functions.csv <br/>and clones.csv"]
+    D["Detectors<br/>NiCad, CloneWorks, <br/>Tamer, StoneDetector"]
+    E["<b>Evaluate.rsc</b><br/>Parses raw detector output <br/>using regex patterns <br/>and organizing the reported <br/>pairs in our list[Pair] format of <br/>[#lt; #lt;fileDir, fileName, startLine, endLine#gt;,<br/> #lt;fileDir, fileName, startLine, endLine#gt; #gt;,...] <br/><br/>The reference corpus is parsed into <br/>the same list[Pair] format <br/>and is compared against the <br/>reported pairs such that we <br/>calculate the recall and precision <br/>per detector, outputting the results<br/> to CustomDataSet(T1/T2)/#lt;genreName#gt;/#quot;results.txt#quot;"]    
     F1[("CustomDataSet/default/<br/>Gen1.java … GenN.java")]
-    F2[("CustomDataSet_T1 or T2/<br/>&lt;genreName&gt;/dataset/Gen1.java-GenN.java")]
-    F3[("functions.csv, clones.csv<br/> Reference Corpus #quot;Ground Truth#quot;")]
-    F4[("Raw detector output<br/>dataset_functions-*, cpd.xml, duplo.xml,<br/>cw.*, scorpio.tsv")]
-    F5[("results.txt<br/>settings, recall, precision,<br/>missed &amp; extra pairs")]
+    F2[("CustomDataSet_T1/T2<br/>#lt;genreName#gt;/dataset/Gen1.java-GenN.java")]    
+    
+    F3[("Reference Corpus #quot;Ground Truth#quot;<br/>organized into the files <br/>functions.csv, clones.csv")]
+    F4[("Raw detector output")]
     U1 --> G
     G --> F1
     F1 --> M
@@ -23,11 +39,11 @@ flowchart TD
     M --> F2
     M --> F3
     F2 --> D
-    M -->|"detector settings"| D
+    M -->|"exec(bash,  ...) on each detector with their<br/> desired configurations"| D
     D --> F4
     F4 --> E
     F3 --> E
-    E --> F5
+
 ```
 
 1. `Generation.rsc` writes `Gen1.java` … `GenN.java`, each holding a number of randomly generated methods. Methods with the same shape (identifiers and layout normalised) are rejected, so no two generated methods are Type-1 or identifier-renamed Type-2 clones of each other.
@@ -57,42 +73,7 @@ built by the same `tools/setup-wsl.sh`. It runs on Linux, macOS and Windows; no 
    them in `tools/vendor/` (git-ignored):
    - FreeTXL for Linux 64-bit (any `*txl*.tar.gz` file name; it must contain `bin/` and `lib/`)
    - `NiCad-6.2.tar.gz`
-2. **Build** (about 10 minutes the first time):
-   ```bash
-   docker build -t ggmib .
-   ```
-3. **Run** from this folder; results are written to the mounted folder (`CustomDataSet_T1/`, `CustomDataSet_T2/`):
-   ```bash
-   # Rascal REPL: paste the lines from "Running Experiments"
-   docker run --rm -it -v "$PWD:/work" ggmib
-   # or one module with command-line options (Windows PowerShell: use ${PWD})
-   docker run --rm -v "$PWD:/work" ggmib Type1Mutator --genreName Shallow --injections 1
-   ```
-   `Generation::main(cfg = genConfig(...))` takes a Rascal value, so genres are generated from the REPL.
-   Give Docker at least 6 GB of memory (StoneDetector uses 3 GB).
 
-**VS Code Dev Containers.** With the Dev Containers extension, open this folder and choose *Reopen in Container*.
-`.devcontainer/devcontainer.json` builds the same image, opens the project at `/work` and installs the Rascal
-extension; start a Rascal terminal and run the experiments as below. Step 1 (tools/vendor) is still needed.
-
-- MAKE SURE to have     "dev.containers.mountWaylandSocket": false" in preferences: open user settings JSON 
-
-**Sharing.** Share the repository (with the Dockerfile), not a built image: Tamer has no licence, and NiCad and TXL are
-distributed by txl.ca, so each user downloads and builds them from their sources.
-
-## Setup (without Docker: Windows + WSL)
-
-1. **Install TXL** in WSL: download FreeTXL for Linux 64-bit from https://www.txl.ca/, unpack it and run its `InstallTxl` script. Check with `txl -V`.
-2. **Download NiCad 6.2** from https://www.txl.ca/ and put `NiCad-6.2.tar.gz` in your WSL home folder.
-3. **Install the detectors** from this folder, in WSL:
-   ```bash
-   bash tools/setup-wsl.sh
-   ```
-   It builds NiCad, installs our `t1small`/`t2small` configs, downloads PMD and Duplo, builds CloneWorks, and clones, patches and builds TinyPDG. Everything goes into `~`, where the mutators expect it.
-4. **Point Rascal at the repo from WSL.** In `src/main/rascal/Evaluate.rsc`, set `wslRoot` to this folder's WSL path, for example:
-   ```rascal
-   public str wslRoot = "/mnt/j/CloneBenchmarks/BenchmarkGeneration";
-   ```
 ### Generator
 All options in one call (leave out any you want at its default):
 ```rascal
@@ -144,49 +125,10 @@ Values shown are the defaults. **Arguments** can be passed to the mutator's `mai
 | Detector (technique) | Setting | Type-1 | Type-2 | How to change |
 |---|---|---|---|---|
 | NiCad 6.2 (text, normalisation) | config | `t1small`: `minsize=1`, `rename=none` | `t2small`: `minsize=1`, `rename=consistent` | argument `nicadConfig` |
-| PMD CPD (token) | `--minimum-tokens` | 10 | 10 | argument `cpdMinTokens` |
-| | `--ignore-identifiers` | off | on | hardcoded: CPD command in the mutator |
-| | method-level filter (share of the smallest method's tokens) | ≥ 70% | ≥ 70% | hardcoded: `readCpd` in `Evaluate.rsc` |
-| Duplo (text, line-based) | `-ml` minimum lines | 1 | not run | argument `duploMinLines` |
 | CloneWorks (token) | `-s` similarity | 1.0 | 1.0 | argument `cloneworksSimilarity` |
 | | `-c` config | `type1` | `type2systematic` | hardcoded: CloneWorks command in the mutator |
 | | `-mil` minimum lines | 1 | 1 | hardcoded: CloneWorks command in the mutator |
-| Scorpio (PDG graph) | `-s` minimum nodes | 1 | 1 | argument `scorpioMinNodes` |
-| | method coverage | 0.5 | 0.5 | argument `scorpioCoverage` |
 
-`withLayout` (Type-2 only, default `true`) is an argument that changes the injected clones rather than a detector.
-
-**Scorpio patch.**
-We added **one extra rule** to Scorpio's code for deciding whether a match counts as a clone.
-
-Scorpio turns each method into a graph (nodes are roughly statements and conditions, edges are dependencies between them) and looks for parts that two graphs share.
-
-- **Before:** a match counted if the shared part had at least `-s` nodes. Two different methods that happened to share a few nodes were reported, giving 21,973 pairs when only 50 were real.
-- **After:** the shared part must also be a large enough fraction of the smaller method. That fraction is the coverage.
-
-For example, with coverage 0.5 and a smaller method of 8 nodes:
-
-|Shared nodes|Reported?|
-|---|---|
-|2|no|
-|4 or more|yes|
-
-The mutators use 0.7 Setting it to 0 gives the original Scorpio behaviour. It's a trade-off: higher values remove more false matches but also miss more real clones.
-
-| coverage | reported | recall | precision |
-|---|---|---|---|
-| 0.3 | 1,929 | 100% | 2% |
-| 0.4 | 214 | 96% | 22% |
-| 0.5 | 46 | 76% | 82% |
-| 0.6 | 23 | 46% | 100% |
-| 0.7 | 11 | 22% | 100% |
-This was done in by editing one existing Scorpio file which was saved below: 
-
-| What                          | Where                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| Edited source file            | `~/TinyPDG/src/main/java/yoshikihigo/tinypdg/scorpio/CloneDetection.java` |
-| Patch to apply to source file | tools/scorpio-method-coverage.patch                                       |
-Running tools/setup_tools.sh will apply this change. 
 
 **NiCad configs.** `nicadConfig` names a `.cfg` file (default `t1small` or `t2small`) can be configured via `tools/setup-wsl.sh`)
 
