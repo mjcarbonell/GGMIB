@@ -97,7 +97,6 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
         }
         currentID += 1; // we increase the currentID for the new file A
     }
-
     // ********** Evaluation **********
     // Nicad(text-based) is ran with function/method granularity, java language, reading from the genreDataset file path, using the t1small config.
     // The "t1small" configuration is a duplicate of their existing type1.cfg, just with minLines=1, since have the possibility of generating 
