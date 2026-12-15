@@ -6,7 +6,10 @@ import ParseTree;
 import Generation;
 import ModernJava;
 import Type2Mutator;
-
+// 9. ModernJava: var declarations and text block assignments (Java 10/15)
+// Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10, rules = ("localVarDecVar": rule(weight = 4), "StmExpr.Assign": rule(weight = 4), "assignTextBlock": rule(weight = 4))));
+// Type1Mutator::main(genreName = "ModernJava", injections = 2);
+// Type2Mutator::main(genreName = "ModernJava", injections = 2);
 void main(int n = 40) {
     rules = ("switchExpr": rule(weight = 3), "switchStm": rule(weight = 2), "localVarDecVar": rule(weight = 3),
              "assignTextBlock": rule(weight = 4), "switchExprYield": rule(weight = 3));
