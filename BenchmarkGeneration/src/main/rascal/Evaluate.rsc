@@ -113,8 +113,8 @@ void splitMethods(loc genreDataset, loc genreTamerInput, loc genreFuncIDs) {
         }
     }
 }
-
-// Tamer (our patch writes "id1,id2" per pair) + the id map from splitMethods -> list of pairs
+// For Tamer, our custom source corpus is in the format of "id1.java,id2.java" per method. Thus, we read the results, 
+// converting it back to our format of [< <fileDir, fileName, s, e>, <fileDir, fileName, s, e> >]
 // tamerOut = (raw text of tamer stdout) ... {} 
 // genreFuncIDs = |cwd:///CustomDataSet_T2/<genreName>/tamer_ids.csv"| 
 list[Pair] readTamer(str tamerOut, loc genreFuncIDs) {
@@ -189,6 +189,10 @@ bool matches(Pair t, Pair r){
 // reported = [<<fileDir, filePath, startLine, endLine>, <fileDir, filePath, startLine, endLine>>] 
 str evaluate(loc dataset, list[Pair] reported) {
     list[Pair] truth = readTruth(dataset); // First, we gather the ref. corpus, providing the ground truth pairs in the same format 
+    
+    // print("\n TRUTH IS \n<truth>"); 
+    // print("\nREPORTED IS \n<reported>"); 
+
     // as the reported pairs. [<<fd, fp, s, e>, <fd, fp, s, e>>] 
     list[Pair] missed = [] ; 
     list[Pair] extra = [] ; 

@@ -97,7 +97,6 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
         }
         currentID += 1; // we increase the currentID for the new file A
     }
-
     // ********** Evaluation **********
     // Nicad(text-based) is ran with function/method granularity, java language, reading from the genreDataset file path, using the t1small config.
     // The "t1small" configuration is a duplicate of their existing type1.cfg, just with minLines=1, since have the possibility of generating 
@@ -119,14 +118,16 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
 
     // Tamer(tree-based) expects one method per file... Thus, we first need to call splitMethods() to create the formatted benchmark for Tamer.
     // It will read from the genreDataset folder, write the new dataset with methods belonging to files in genre/tamer_input, and write the new ref. corpus to genre/tamer_ids.csv
-    splitMethods(run + "dataset", run + "tamer_input", run + "tamer_ids.csv");
+    // splitMethods(run + "dataset", run + "tamer_input", run + "tamer_ids.csv");
+    
     // Upon running the actual tamer detector, we utilize java and set the "filedir" property to genreDataset/tamer_input in combination with the provided snapshot. 
     // Instead of specifying an output file, we collect the stdOut in "tamerOut", delivering a dictionary of clones by ID "{1=[3, 4], 3=[4]}". 
     // Here we utilize the -Dproperty=value functinoality to set the fildir as genreDataset/tamer_input (the custom source corpus for tamer's format). In the source code 
     // for tamer we also use getProperty to retrieve this custom set filedir path.  
-    str tamerOut = exec("bash", args=["-lc", "java -Dfiledir=<genreDataset>/tamer_input -jar ~/Tamer/sourcecode/target/finals-1.0-SNAPSHOT.jar"]);    
+    // str tamerOut = exec("bash", args=["-lc", "java -Dfiledir=<genreDataset>/tamer_input -jar ~/Tamer/sourcecode/target/finals-1.0-SNAPSHOT.jar"]);    
+    
     // print("\n TAMER OUT IS: <tamerOut>"); // the stdout of tamer will be the files it considers and the dictionary of clones it reports e.g. ... {1=[3, 4], 3=[4]}
-    list[Pair] tm = readTamer(tamerOut, run + "tamer_ids.csv"); // We extract the dictionary of clones, formatting it in our report format [<<dir,fileName,s,e>, <dir,filename,s,e>>]
+    // list[Pair] tm = readTamer(tamerOut, run + "tamer_ids.csv"); // We extract the dictionary of clones, formatting it in our report format [<<dir,fileName,s,e>, <dir,filename,s,e>>]
 
     // StoneDetector(graph-based). Upon running the detector, we first ensure that the genereDataset/stone folder is deleted, and that we make a fresh one 
     // Thereafter, we move into the source code of StoneDetector and run it with Java. We specify the direectory to read from (genreDataset/dataset) and the error file to write to. 
@@ -145,8 +146,8 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
     str nicadReport = evaluate(run, ps);
     println("\n== CloneWorks ==");
     str cloneworksReport = evaluate(run, cw);
-    println("\n== Tamer ==");
-    str tamerReport = evaluate(run, tm);
+    // println("\n== Tamer ==");
+    // str tamerReport = evaluate(run, tm);
     println("\n== StoneDetector ==");
     str stoneReport = evaluate(run, st);
 
@@ -158,11 +159,11 @@ void main(str genreName = "UnsteeredBaseline", real cloneworksSimilarity = 1.0, 
         + "injections per original: <injections>\n"
         + "NiCad: config <nicadConfig>\n"
         + "CloneWorks: config type1, similarity <cloneworksSimilarity>\n"
-        + "Tamer: threshold <tamerThreshold> (one method per file, tools/tamer-portable.patch)\n"
+        // + "Tamer: threshold <tamerThreshold> (one method per file, tools/tamer-portable.patch)\n"
         + "StoneDetector: threshold <stoneThreshold>, minimum function size <stoneMinLines> lines\n"
         + "\n== NiCad ==\n" + nicadReport
         + "\n== CloneWorks ==\n" + cloneworksReport
-        + "\n== Tamer ==\n" + tamerReport
+        // + "\n== Tamer ==\n" + tamerReport
         + "\n== StoneDetector ==\n" + stoneReport);
     println("\nwrote <run + "results.txt">");
 }
