@@ -65,24 +65,21 @@ syntax Stm =
 //   |  exprStm: Expr ";"
       exprStm: StmExpr ";"
     | @prefer \if: "if"  "(" CondExpr ")" Stm
-    | arrowSwitch: "switch" "(" Expr ")" "{" SwitchStmRules "}"   // Java 14
   ;
 
-// The case labels are fixed, so they are never duplicates and methods never differ only in a literal.
-// A switch expression must be exhaustive, so there is always a default.
-syntax SwitchStmRules =
-    stmOneCase: "case" "1" "-\>" StmExpr ";" "default" "-\>" StmExpr ";"
-  | stmTwoCases: "case" "1" "-\>" StmExpr ";" "case" "2" "-\>" StmExpr ";" "default" "-\>" StmExpr ";"
-;
+// // Java 14. Only used as the right-hand side of "=" (see Assign), to keep expressions from exploding in size.
+// syntax SwitchExpr =
+//     switchExpr: "switch" "(" Expr ")" "{" SwitchExprRules "}"
+// ;
 
-// Java 14. Only used as the right-hand side of "=" (see Assign), to keep expressions from exploding in size.
-syntax SwitchExpr =
-    switchExpr: "switch" "(" Expr ")" "{" SwitchExprRules "}"
-;
+// syntax SwitchExprRules =
+//     exprOneCase: "case" "1" "-\>" Expr ";" "default" "-\>" Expr ";"
+//   | exprTwoCases: "case" "1" "-\>" Expr ";" "case" "2" "-\>" Expr ";" "default" "-\>" Expr ";"
+// ;
 
-syntax SwitchExprRules =
-    exprOneCase: "case" "1" "-\>" Expr ";" "default" "-\>" Expr ";"
-  | exprTwoCases: "case" "1" "-\>" Expr ";" "case" "2" "-\>" Expr ";" "default" "-\>" Expr ";"
+// Java 15. The text is fixed, so methods never differ only in a literal. A newline must follow the opening quotes.
+syntax TextBlock =
+    textBlock: "\"\"\"\n    hello\n    world\n    \"\"\""
 ;
 
 syntax StmExpr =
@@ -95,7 +92,8 @@ syntax StmExpr =
 
 syntax Assign =
     assign: LHS "=" Expr
-  | assignSwitch: LHS "=" SwitchExpr
+  // | assignSwitch: LHS "=" SwitchExpr
+  | assignTextBlock: LHS "=" TextBlock
   | assignPlus: LHS "+=" Expr
   | assignMul: LHS "*=" Expr
   | assignMinus: LHS "-=" Expr
@@ -110,12 +108,6 @@ syntax CondExpr =
   | gtEq: Expr "\>=" Expr
   | eq: Expr "==" Expr
   | notEq: Expr "!=" Expr
-  | instanceOfPattern: ExprName "instanceof" PatternType Id   // Java 16
-;
-
-syntax PatternType =
-    integerType: "Integer"
-  | stringType: "String"
 ;
 
 // Java15: LHS = ExprName | bracket "(" LHS ")" | ArrayAccess | FieldAccess. No arrays/fields here.

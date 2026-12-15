@@ -7,7 +7,7 @@ import Set;
 import util::ShellExec;
 import util::SystemAPI;
 import util::Math;
-import lang::java::\syntax::Java15;
+import ModernJava;
 import ParseTree; 
 
 

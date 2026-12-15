@@ -8,7 +8,7 @@ import vis::Text;
 import util::ShellExec;
 import Evaluate;
 import Mutate;
-import lang::java::\syntax::Java15;
+import ModernJava;
 
 
 

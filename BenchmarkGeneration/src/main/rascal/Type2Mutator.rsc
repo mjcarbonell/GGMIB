@@ -8,7 +8,7 @@ import util::Math;
 import util::ShellExec;
 import Evaluate;
 import Mutate;
-import lang::java::\syntax::Java15;
+import ModernJava;
 
 
 // GenAI: Influenced our search for the function "stringChar()" that enables conversion of an intger to a character. 

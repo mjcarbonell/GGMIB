@@ -5,7 +5,7 @@ import IO;
 import List;
 import String;
 import util::Math;
-import lang::java::\syntax::Java15;
+import ModernJava;
 import vis::Text;
 
 
