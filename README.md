@@ -130,38 +130,40 @@ Type2Mutator::main(genreName = "Shallow", injections = 2);
 // 3. NoDecl: statements only, no local variables
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("BlockStm.LocalVarDecStm": rule(veto = true))));
-Type1Mutator::main(genreName = "NoDecl", injections = 3);
-Type2Mutator::main(genreName = "NoDecl", injections = 3);
+Type1Mutator::main(genreName = "NoDecl", injections = 2);
+Type2Mutator::main(genreName = "NoDecl", injections = 2);
 // 4. CompoundAssign: only +=, -=, *= among assignments
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("StmExpr.Assign": rule(weight = 6), "assign": rule(veto = true))));
-Type1Mutator::main(genreName = "CompoundAssign", injections = 3);
-Type2Mutator::main(genreName = "CompoundAssign", injections = 3);
+Type1Mutator::main(genreName = "CompoundAssign", injections = 2);
+Type2Mutator::main(genreName = "CompoundAssign", injections = 2);
 // 5. IncrDecrOrdered: only ++ and --, with ++x before x--
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("StmExpr.Assign": rule(veto = true)),
 forcedOrder = ["preIncr", "postDecr"]));
-Type1Mutator::main(genreName = "IncrDecrOrdered", injections = 3);
-Type2Mutator::main(genreName = "IncrDecrOrdered", injections = 3);
+Type1Mutator::main(genreName = "IncrDecrOrdered", injections = 2);
+Type2Mutator::main(genreName = "IncrDecrOrdered", injections = 2);
 // 6. EqualityOnly: if conditions use only == and !=
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("if": rule(weight = 4), "lt": rule(veto = true), "gt": rule(veto = true),
 "ltEq": rule(veto = true), "gtEq": rule(veto = true))));
-Type1Mutator::main(genreName = "EqualityOnly", injections = 3);
-Type2Mutator::main(genreName = "EqualityOnly", injections = 3);
+Type1Mutator::main(genreName = "EqualityOnly", injections = 2);
+Type2Mutator::main(genreName = "EqualityOnly", injections = 2);
 // 7. BooleanDecls: many declarations, boolean is the only type
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("PrimType.NumType": rule(veto = true),
 "BlockStm.LocalVarDecStm": rule(weight = 4))));
-Type1Mutator::main(genreName = "BooleanDecls", injections = 3);
-Type2Mutator::main(genreName = "BooleanDecls", injections = 3);
+Type1Mutator::main(genreName = "BooleanDecls", injections = 2);
+Type2Mutator::main(genreName = "BooleanDecls", injections = 2);
 // 8. FewIfsLongExpr: one if at most, more multiplication
 Generation::main(files = 160, cfg = genConfig(seed = 42, maxDepth = 10,
 rules = ("if": rule(maxUses = 1), "mul": rule(weight = 2)),
 forcedOrder = ["if"]));
-Type1Mutator::main(genreName = "FewIfsLongExpr", injections = 3);
-Type2Mutator::main(genreName = "FewIfsLongExpr", injections = 3);
+Type1Mutator::main(genreName = "FewIfsLongExpr", injections = 2);
+Type2Mutator::main(genreName = "FewIfsLongExpr", injections = 2);
 ```
+## Building Tamer 
+cd ~/Tamer/sourcecode && mvn -q -Dmaven.test.skip=true package
 
 ## Checking Progress 
 Running the mutators can take quite a while, especially because they also run the CCDs... To check progress you can run 
